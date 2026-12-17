@@ -1,0 +1,8 @@
+# Généré par XcodeGen
+Liseuse.xcodeproj/
+Liseuse/Info.plist
+
+# Compilation
+build/
+DerivedData/
+.DS_Store

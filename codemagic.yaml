@@ -1,0 +1,51 @@
+# Compilation de Liseuse sur Codemagic (machines macOS dans le cloud).
+#
+# Workflow « liseuse-ipa » : compile l'app sans signature et produit
+# Liseuse-non-signee.ipa. Pas besoin de compte développeur Apple payant :
+# l'IPA se signe et s'installe ensuite depuis Windows avec Sideloadly
+# et un identifiant Apple gratuit (voir README).
+
+workflows:
+  liseuse-ipa:
+    name: Liseuse — IPA non signée
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+    scripts:
+      - name: Installer XcodeGen
+        script: brew install xcodegen
+      - name: Générer le projet Xcode
+        script: xcodegen generate
+      - name: Télécharger les dépendances (ZIPFoundation)
+        script: xcodebuild -resolvePackageDependencies -project Liseuse.xcodeproj -scheme Liseuse
+      - name: Compiler l'archive sans signature
+        script: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Liseuse.xcodeproj \
+            -scheme Liseuse \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath build/Liseuse.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | xcpretty
+      - name: Emballer l'IPA
+        script: |
+          set -e
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R build/Liseuse.xcarchive/Products/Applications/Liseuse.app build/Payload/
+          cd build
+          zip -qr Liseuse-non-signee.ipa Payload
+          ls -lh Liseuse-non-signee.ipa
+    artifacts:
+      - build/Liseuse-non-signee.ipa
+      - /tmp/xcodebuild_logs/*.log
